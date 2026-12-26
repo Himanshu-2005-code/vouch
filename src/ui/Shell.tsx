@@ -126,6 +126,7 @@ export function Shell({ path, children }: { path: string; children: React.ReactN
       <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
 
       <div className="main-col">
+        <div className="ribbon">Code proves every number · AI reads and explains · Nothing is paid without your OK</div>
         <header className="top">
           <button className="icon only-mobile" onClick={() => setDrawer(true)} aria-label="Open menu">
             <List size={22} />

@@ -8,7 +8,8 @@ import { Payments } from "./pages/Payments";
 import { Orders } from "./pages/Orders";
 import { Tax } from "./pages/Tax";
 import { Ask } from "./pages/Ask";
-import { Splash } from "./three/Splash";
+import { Opening } from "./ui/Opening";
+import { installAurora } from "./lib/aurora";
 import { useStore } from "./store";
 
 function useHash() {
@@ -21,6 +22,7 @@ function useHash() {
 const TITLES: Record<string, string> = { "": "Overview", inbox: "Inbox", audit: "Audit room", approvals: "Approvals", payments: "Payments", orders: "Purchase orders", tax: "Tax & filing", ask: "Ask your invoices", suppliers: "Suppliers", reports: "Reports", settings: "Settings" };
 
 export default function App() {
+  useEffect(() => installAurora(), []);
   const hash = useHash();
   const [path, qs = ""] = hash.split("?");
   const parts = path.split("/").filter(Boolean);
@@ -76,7 +78,11 @@ export default function App() {
   }
   return (
     <>
-    <Splash />
+    <Opening />
+    <div className="aurora-bg" aria-hidden="true">
+      <span className="aurora-orb one" />
+      <span className="aurora-orb two" />
+    </div>
     <Shell path={path}>
       <div key={path + numbers} className="page-anim">
         {page}
