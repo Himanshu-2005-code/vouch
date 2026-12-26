@@ -31,6 +31,7 @@ Big companies have accounts-payable teams and expensive software to catch this. 
 | **Supplier risk score** | 0 to 100 per supplier, computed by code from what Vouch knows: tax number check and register result, unverified bank changes, held and queried bills, duplicate invoice numbers, a bill far above their usual, no PO, a brand-new supplier. Every point is listed with its reason; the Suppliers page sorts riskiest first. |
 | **Ask your invoices** | Ask in plain words ("How much tax is at risk?", "What do I pay this week?", "How much did Kaveri bill us?"). The **Analyst** agent turns the question into a query plan; code runs it on your data and shows the matching invoices. The model never writes a number, and only supplier names and the question are sent to it. |
 | **Audit trail PDF** | One file for an auditor or tax inspector: every audit run, every invoice with its checks (labelled rule or AI judgement), and every decision with its reason, the decisions chained with SHA-256 so a later change shows. |
+| **Aurora design** | Frosted-glass panels over a drifting aurora, a violet-to-cyan signal gradient, monospace numbers, light and dark, a cinematic opening, buttons that lean towards the pointer and ripple, scroll reveals. All motion stops when reduced motion is on. |
 | **Decide safely** | Paying a flagged invoice needs a written reason; paying a HOLD also needs an explicit "I understand the tax may be lost". Every decision is logged. |
 
 ## Architecture
@@ -139,5 +140,5 @@ Built solo by Himanshu during the hackathon window (first commit 25 Dec 2026). A
 Everything below is used as-is under its own licence; none of it was written for this project:
 
 - **AI models and services:** Google Gemini 2.5 Flash and Flash-Lite (via the Vercel AI SDK `ai` and `@ai-sdk/google`), optionally routed through Vercel AI Gateway; European Central Bank reference rates via the Frankfurter API; the European Commission VIES VAT service.
-- **Libraries:** React and React DOM, Vite, TypeScript, Zod, three.js and React Three Fiber, Phosphor Icons, Fontsource (Archivo, Fraunces fonts), pdfkit (sample PDFs), jsPDF (audit trail PDF), Vitest, Playwright, axe-core, oxlint, tsx.
+- **Libraries:** React and React DOM, Vite, TypeScript, Zod, three.js and React Three Fiber, Phosphor Icons, Fontsource (Plus Jakarta Sans, JetBrains Mono fonts), pdfkit (sample PDFs), jsPDF (audit trail PDF), Vitest, Playwright, axe-core, oxlint, tsx.
 - **Reference only:** tax-number check-digit algorithms were cross-checked against the python-stdnum test vectors; no python-stdnum code is included.
