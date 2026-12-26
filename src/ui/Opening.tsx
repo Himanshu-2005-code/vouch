@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "./Logo";
+import { Hero3D } from "../three/Hero3D";
 import { motionOn, useStore } from "../store";
 
 /*
-  Opening, about 2.9 s: scam bait (fake texts) floats in and breaks apart,
+  Opening, about 3.3 s, in two acts.
+  1. The old Vouch opening: 3D invoices and coins fly in.
+  2. Then, as the invoices fall back: scam bait (fake texts) floats in and breaks apart,
   a scan line sweeps the screen, the noise gathers into one clean signal
   line, the Unbait tile lights up, the name rises letter by letter, and the
   screen opens like curtains. Canvas draws the dots, beam and wave; CSS
@@ -46,7 +49,9 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, on: boolean) 
       g.setTransform(k, 0, 0, k, 0, 0);
     };
     const draw = (now: number) => {
-      const t = (now - t0) / 1000;
+      const t0s = (now - t0) / 1000;
+      // Act two starts once the invoices have landed.
+      const t = t0s - 0.85;
       g.clearRect(0, 0, w, h);
       const gather = ease((t - 0.62) / 0.82);
       const vanish = 1 - ease((t - 1.8) / 0.43);
@@ -55,7 +60,7 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, on: boolean) 
         const tx = w * (0.13 + (i / Math.max(1, dots.length - 1)) * 0.74);
         const sx = p.x * w + Math.sin(t * 2 + p.d) * 7;
         const sy = p.y * h + Math.cos(t * 1.7 + p.d) * 7;
-        g.globalAlpha = clamp((0.55 + Math.sin(t * 5 + p.d) * 0.2) * vanish);
+        g.globalAlpha = clamp((0.55 + Math.sin(t0s * 5 + p.d) * 0.2) * vanish * clamp(t0s / 0.4));
         g.fillStyle = p.c;
         g.beginPath();
         g.arc(sx + (tx - sx) * gather, sy + (mid - sy) * gather, p.r * (1 - gather * 0.45), 0, 6.283);
@@ -115,7 +120,7 @@ function useCanvas(ref: React.RefObject<HTMLCanvasElement | null>, on: boolean) 
           g.fill();
         }
       }
-      if (t < 2.6) raf = requestAnimationFrame(draw);
+      if (t < 2.7) raf = requestAnimationFrame(draw);
     };
     size();
     addEventListener("resize", size);
@@ -136,6 +141,7 @@ export function Opening() {
 
 function Run({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
+  const [act2, setAct2] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const done = useRef(onDone);
   useEffect(() => {
@@ -152,7 +158,8 @@ function Run({ onDone }: { onDone: () => void }) {
       setLeaving(true);
       timers.push(window.setTimeout(() => done.current(), quick ? 200 : 760));
     };
-    timers.push(window.setTimeout(() => finish.current(), 2900));
+    timers.push(window.setTimeout(() => setAct2(true), 1250));
+    timers.push(window.setTimeout(() => finish.current(), 3550));
     const key = () => finish.current(true);
     addEventListener("keydown", key);
     try {
@@ -171,9 +178,12 @@ function Run({ onDone }: { onDone: () => void }) {
   const word = "Vouch";
   const bait = lowEnd() ? BAIT.slice(0, 3) : BAIT;
   return (
-    <div className={`aintro ${leaving ? "leaving" : ""}`} onClick={() => finish.current(true)} role="presentation" data-testid="intro">
+    <div className={`aintro ${act2 ? "act2" : ""} ${leaving ? "leaving" : ""}`} onClick={() => finish.current(true)} role="presentation" data-testid="intro">
       <div className="aintro-curtain left" />
       <div className="aintro-curtain right" />
+      <div className="aintro-3d" aria-hidden="true">
+        <Hero3D intro />
+      </div>
       <canvas ref={canvas} className="aintro-canvas" aria-hidden="true" />
       <div className="aintro-bait" aria-hidden="true">
         {bait.map((b, i) => (
