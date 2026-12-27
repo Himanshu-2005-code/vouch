@@ -27,7 +27,7 @@ export function Overview() {
               Drop in supplier invoices from any country. Seven agents read them, prove every number against local tax rules, match them to your purchase orders, and line up what to pay, query or hold. Nothing is paid or learned without your say-so.
             </p>
             <div className="hero-cta">
-              <button className="primary big" disabled={phase === "running"} onClick={async () => runAudit(await addSamples())}>
+              <button className="primary big" disabled={phase === "running"} onClick={async () => runAudit(await addSamples(), { replay: true })}>
                 <Lightning size={20} weight="fill" aria-hidden="true" /> Run the demo: 15 invoices, 6 countries
               </button>
               <button className="ghost big" onClick={() => navigate("/audit")}>

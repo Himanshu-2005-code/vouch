@@ -6,7 +6,9 @@ test("overview demo button runs the whole audit in the audit room", async ({ pag
   await page.goto("/");
   await page.getByRole("button", { name: /Run the demo/ }).click();
   await expect(page).toHaveURL(/#\/audit/);
-  await expect(page.getByLabel("Verdict: HOLD").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("note")).toContainText("Replaying a real Gemini run");
+  await expect(page.getByLabel("Verdict: HOLD").first()).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole("button", { name: "Run it live instead" })).toBeEnabled();
   await expect(page.locator(".trace-row").first()).toBeVisible();
   await expect(page.locator(".tool-btn").first()).toBeVisible();
   await page.goto("/");

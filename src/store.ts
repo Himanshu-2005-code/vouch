@@ -11,7 +11,7 @@ import { dueDateOf, type Gstr2bRow } from "../lib/finance";
 import { spokenToText, type Action } from "../lib/assist-shared";
 import { sameName } from "../lib/hindi";
 import { parseEml, type EmlWarning } from "../lib/eml";
-import { fileToDoc, learn, loadSamples, money, setNumberStyle, streamAudit, type Doc } from "./lib/client";
+import { fileToDoc, learn, loadSamples, money, replayAudit, setNumberStyle, streamAudit, type Doc } from "./lib/client";
 import type { Decision, DecisionKind } from "./components/Decide";
 
 export type Status = "pass" | "review" | "hold";
@@ -102,6 +102,7 @@ interface Live {
   docs: Doc[];
   events: TraceEvent[];
   phase: "idle" | "running" | "done" | "error";
+  replay: boolean;
   error: string;
   toasts: Toast[];
   request: { id: string; kind: DecisionKind } | null;
@@ -147,7 +148,7 @@ function loadSaved(): Saved {
   return base;
 }
 
-let state: State = { ...loadSaved(), docs: [], events: [], phase: "idle", error: "", toasts: [], request: null, blobUrls: {}, emailNotes: {} };
+let state: State = { ...loadSaved(), docs: [], events: [], phase: "idle", replay: false, error: "", toasts: [], request: null, blobUrls: {}, emailNotes: {} };
 const subs = new Set<() => void>();
 function persist() {
   const s = state;
@@ -301,25 +302,27 @@ export const clearDocs = () => set({ docs: [] }, false);
 let abortCtrl: AbortController | null = null;
 export const stopAudit = () => abortCtrl?.abort();
 
-export async function runAudit(list: Doc[] = state.docs) {
+export async function runAudit(list: Doc[] = state.docs, opts: { replay?: boolean } = {}) {
   if (!list.length || state.phase === "running") return;
   navigate("/audit");
   const t0 = Date.now();
-  set({ phase: "running", events: [], error: "" }, false);
+  set({ phase: "running", events: [], error: "", replay: !!opts.replay }, false);
   abortCtrl = new AbortController();
   const events: TraceEvent[] = [];
   let warnedBusy = false;
   try {
-    await streamAudit(
+    const onEvent = (e: TraceEvent) => {
+      events.push(e);
+      set({ events: [...events] }, false);
+      if (!warnedBusy && e.type === "agent" && e.status === "retry" && /rate limit/i.test(e.message)) {
+        warnedBusy = true;
+        if (!opts.replay) toast("The AI is busy right now. Vouch is retrying and will switch to the backup model if needed.", "info");
+      }
+    };
+    if (opts.replay) await replayAudit(onEvent, abortCtrl.signal);
+    else await streamAudit(
       { docs: list, profile: { ...state.profile, entities: entitiesOf(state.profile) }, memory: state.memory, purchaseOrders: state.purchaseOrders, receipts: state.receipts },
-      (e) => {
-        events.push(e);
-        set({ events: [...events] }, false);
-        if (!warnedBusy && e.type === "agent" && e.status === "retry" && /rate limit/i.test(e.message)) {
-          warnedBusy = true;
-          toast("The AI is busy right now. Vouch is retrying and will switch to the backup model if needed.", "info");
-        }
-      },
+      onEvent,
       abortCtrl.signal,
     );
     const fatal = events.find((e) => e.type === "fatal");

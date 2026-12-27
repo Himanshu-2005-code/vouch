@@ -212,3 +212,27 @@ export function saveFile(name: string, text: string, type: string) {
     a.remove();
   }, 2000);
 }
+
+/** A real audit run recorded on the live site (Gemini 3.1 Flash-Lite, 27 Dec 2026), for a fast demo. */
+export const REPLAY = { file: "/demo/live-run-2026-12-27.ndjson", date: "27 Dec 2026", seconds: 25 };
+
+/** Play back the recorded run, keeping its real order and relative timing, sped up to about REPLAY.seconds. */
+export async function replayAudit(onEvent: (e: TraceEvent) => void, signal?: AbortSignal) {
+  const res = await fetch(REPLAY.file, { signal });
+  if (!res.ok) throw new Error("The recorded demo run could not be loaded.");
+  const events = (await res.text()).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as TraceEvent & { at?: number });
+  const ats = events.map((e) => e.at ?? 0);
+  const first = ats.find((a) => a) ?? 0;
+  const span = Math.max(1, Math.max(...ats) - first);
+  const scale = (REPLAY.seconds * 1000) / span;
+  let prev = first;
+  for (const e of events) {
+    if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
+    const at = e.at ?? prev;
+    const wait = Math.max(0, (at - prev) * scale);
+    prev = at;
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    // Times stay as recorded, so the trace shows how long each real call took.
+    onEvent(e);
+  }
+}

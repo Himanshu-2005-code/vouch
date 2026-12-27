@@ -1,11 +1,11 @@
 import { riskFor } from "../lib/insights";
 import { auditTrailPdf } from "../lib/trail";
 import { useState } from "react";
-import { UploadSimple, Lightning, Play, Stop, Trash, FilePdf, Microphone, ArrowRight, DownloadSimple, Printer, CheckCircle, ShieldCheck, Warning, Storefront, SealCheck, EnvelopeSimple } from "@phosphor-icons/react";
+import { UploadSimple, Lightning, Play, Stop, Trash, FilePdf, Microphone, ArrowRight, DownloadSimple, Printer, CheckCircle, ShieldCheck, Warning, Storefront, SealCheck, EnvelopeSimple, Info } from "@phosphor-icons/react";
 import { latestRecords, recordInfo, useSender, addFiles, addSamples, decide, navigate, removeDoc, runAudit, setRequest, stopAudit, useStore, bankKey, getState } from "../store";
 import { SAMPLES } from "../../lib/samples";
 import { validateTaxId as validateGstin } from "../../lib/tax";
-import { money, reportMarkdown, saveFile, flag } from "../lib/client";
+import { money, reportMarkdown, saveFile, flag, REPLAY } from "../lib/client";
 import { quickBooksCsv, spendBy, tallyXml, xeroCsv } from "../../lib/finance";
 import { entitiesOf } from "../../lib/tax";
 import { Columns, HBars } from "../ui/Charts";
@@ -23,6 +23,7 @@ export function AuditRoom() {
   const notes = useStore((s) => s.emailNotes);
   const events = useStore((s) => s.events);
   const phase = useStore((s) => s.phase);
+  const replay = useStore((s) => s.replay);
   const error = useStore((s) => s.error);
   const audits = useStore((s) => s.audits);
   const [drag, setDrag] = useState(false);
@@ -50,6 +51,17 @@ export function AuditRoom() {
           </button>
         )}
       </div>
+      {replay && (phase === "running" || phase === "done") && (
+        <div className="replay-note" role="note">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            <b>Replaying a real Gemini run</b> recorded on {REPLAY.date} on this site (gemini-3.1-flash-lite), sped up to about {REPLAY.seconds} seconds. Times in the trace are the real ones.
+          </span>
+          <button className="ghost small" disabled={phase === "running"} onClick={() => runAudit(docs.length ? docs : undefined)}>
+            Run it live instead
+          </button>
+        </div>
+      )}
       <div className="desk">
         <section className="ledger-sheet" aria-label="Documents">
           <h2>Documents</h2>
