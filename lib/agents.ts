@@ -83,7 +83,12 @@ async function callWithFallback<T>(
   for (let i = 0; i < chain.length; i++) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await run(chain[i].model);
+        const limit = agent === "Reporter" ? TIMEOUT_MS * 2 : TIMEOUT_MS;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const res = await Promise.race([
+          run(chain[i].model),
+          new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`no answer within ${limit / 1000} s`)), limit + 2000); }),
+        ]).finally(() => clearTimeout(timer));
         const inT = res.usage?.inputTokens ?? 0,
           outT = res.usage?.outputTokens ?? 0;
         const [pi, po] = PRICE[chain[i].name] ?? [0.5, 3];
