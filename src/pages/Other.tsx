@@ -46,9 +46,16 @@ export function AuditRoom() {
             <Stop size={18} weight="fill" aria-hidden="true" /> Stop
           </button>
         ) : (
-          <button className="primary" onClick={() => runAudit()} disabled={!docs.length}>
-            <Play size={18} weight="fill" aria-hidden="true" /> Run audit{docs.length ? ` (${docs.length})` : ""}
-          </button>
+          <div className="head-actions">
+            {docs.length === 15 && docs.every((d) => d.sample) && (
+              <button className="ghost" onClick={() => runAudit(docs, { replay: true })} title={`Plays back a real Gemini run recorded on ${REPLAY.date}`}>
+                Quick demo: replay a recorded run ({REPLAY.seconds} s)
+              </button>
+            )}
+            <button className="primary" onClick={() => runAudit()} disabled={!docs.length}>
+              <Play size={18} weight="fill" aria-hidden="true" /> Run audit{docs.length ? ` (${docs.length})` : ""}
+            </button>
+          </div>
         )}
       </div>
       {replay && (phase === "running" || phase === "done") && (

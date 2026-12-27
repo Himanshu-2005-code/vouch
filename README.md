@@ -2,6 +2,8 @@
 
 **Live app:** https://vouch-ap.vercel.app  ·  Built for the Zyrelyx Global AI Hackathon (December 2026)
 
+> **Quick demo:** "Run the demo" on the home page replays a real Gemini audit recorded on the live site on 27 Dec 2026 (gemini-3.1-flash-lite), sped up to about 25 seconds and clearly labelled as a replay. Press "Run it live instead" for a live run (about 2 minutes on the free tier). Invoices you upload always go through live Gemini.
+
 ## The problem, in plain words
 
 Every business pays supplier invoices. In most countries the tax on those invoices (VAT, GST, sales tax) can be claimed back, but only if the invoice is correct. One wrong invoice quietly costs money:
