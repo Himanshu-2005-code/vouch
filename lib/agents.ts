@@ -30,13 +30,14 @@ import { InvoiceSchema, type AgentName, type AuditInput, type BuyerProfile, type
 const hasGoogleKey = typeof process !== "undefined" && !!process.env?.GOOGLE_GENERATIVE_AI_API_KEY;
 const google = hasGoogleKey ? createGoogleGenerativeAI({}) : null;
 export const MODELS = google
-  ? { primary: google("gemini-2.5-flash"), fallback: google("gemini-2.5-flash-lite"), label: "gemini-2.5-flash (backup: gemini-2.5-flash-lite), via Google AI Studio" }
-  : { primary: "google/gemini-3-flash", fallback: "google/gemini-2.5-flash", label: "google/gemini-3-flash (backup: google/gemini-2.5-flash), via Vercel AI Gateway" };
+  ? { primary: google("gemini-3.5-flash-lite"), fallback: google("gemini-3.1-flash-lite"), label: "gemini-3.5-flash-lite (backup: gemini-3.1-flash-lite), via Google AI Studio" }
+  : { primary: "google/gemini-3.5-flash-lite", fallback: "google/gemini-3-flash", label: "google/gemini-3.5-flash-lite (backup: google/gemini-3-flash), via Vercel AI Gateway" };
 const PRICE: Record<string, [number, number]> = {
   "google/gemini-3-flash": [0.5, 3],
   "google/gemini-2.5-flash": [0.3, 2.5],
-  "gemini-2.5-flash": [0.3, 2.5],
-  "gemini-2.5-flash-lite": [0.1, 0.4],
+  "google/gemini-3.5-flash-lite": [0.3, 2.5],
+  "gemini-3.5-flash-lite": [0.3, 2.5],
+  "gemini-3.1-flash-lite": [0.1, 0.4],
 };
 const TIMEOUT_MS = 50_000;
 

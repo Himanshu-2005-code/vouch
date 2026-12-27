@@ -110,7 +110,7 @@ npm run e2e            # browser tests (starts a local mock of the AI)
 
 ## Tech
 
-TypeScript, React 19, Vite, Vercel Functions, Vercel AI SDK 7, Google Gemini 2.5 Flash (backup: Flash-Lite), Zod, three.js + React Three Fiber (3D hero and opening animation, lazy-loaded, off when reduced motion is on), Phosphor icons, Vitest, Playwright, axe-core.
+TypeScript, React 19, Vite, Vercel Functions, Vercel AI SDK 7, Google Gemini 3.5 Flash-Lite (backup: 3.1 Flash-Lite), Zod, three.js + React Three Fiber (3D hero and opening animation, lazy-loaded, off when reduced motion is on), Phosphor icons, Vitest, Playwright, axe-core.
 
 ## Project layout
 
@@ -139,6 +139,6 @@ Built solo by Himanshu during the hackathon window (first commit 25 Dec 2026). A
 
 Everything below is used as-is under its own licence; none of it was written for this project:
 
-- **AI models and services:** Google Gemini 2.5 Flash and Flash-Lite (via the Vercel AI SDK `ai` and `@ai-sdk/google`), optionally routed through Vercel AI Gateway; European Central Bank reference rates via the Frankfurter API; the European Commission VIES VAT service.
+- **AI models and services:** Google Gemini 3.5 Flash-Lite and 3.1 Flash-Lite (via the Vercel AI SDK `ai` and `@ai-sdk/google`), optionally routed through Vercel AI Gateway; European Central Bank reference rates via the Frankfurter API; the European Commission VIES VAT service.
 - **Libraries:** React and React DOM, Vite, TypeScript, Zod, three.js and React Three Fiber, Phosphor Icons, Fontsource (Plus Jakarta Sans, JetBrains Mono fonts), pdfkit (sample PDFs), jsPDF (audit trail PDF), Vitest, Playwright, axe-core, oxlint, tsx.
 - **Reference only:** tax-number check-digit algorithms were cross-checked against the python-stdnum test vectors; no python-stdnum code is included.
