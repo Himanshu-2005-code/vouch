@@ -11,7 +11,7 @@ const Receipt = z.object({ poNumber: z.string().max(40), description: z.string()
 import { SAMPLE_TRUTH } from "../lib/samples.js";
 import type { TraceEvent } from "../lib/schema.js";
 
-export const config = { maxDuration: 120 };
+export const config = { maxDuration: 300 };
 
 const Body = z.object({
   invoices: z

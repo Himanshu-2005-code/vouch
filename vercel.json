@@ -3,7 +3,7 @@
   "framework": "vite",
   "functions": {
     "api/audit.ts": {
-      "maxDuration": 120
+      "maxDuration": 300
     }
   },
   "redirects": [
