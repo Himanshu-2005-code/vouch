@@ -35,6 +35,19 @@ Drop in invoices from any country, as PDFs or phone photos, or read one out loud
 7. **Clerk** and **Drafter** (Gemini) handle voice commands and supplier correction emails.
 8. **Analyst** (Gemini) turns a question into a structured query plan (measure and filters). Code runs the plan, so every number in an answer is computed. Only the question and supplier names are sent to the model.
 
+## Engineering details
+
+| Part | How it works |
+|---|---|
+| Streaming | `/api/audit` is a Vercel Function that streams typed NDJSON events (agent steps, tool calls with input, output and time, extracted data, findings, the report). The audit room draws them as they arrive. A 15-invoice run produces about 140 events. |
+| Concurrency | The Orchestrator reads 3 documents at a time, then runs the Checker and Matcher over the whole batch, so batch rules (duplicates, split billing) see every invoice. |
+| Time limits | Every model call has a 20-second timeout and a hard limit on top, so one stuck call can't stall the run. The function itself may run up to 300 seconds. |
+| Retries and backup | One retry per call (a longer wait when rate-limited), then a switch to the backup model. If every model is down, the memo is written from a template and the samples audit from stored data. |
+| Structured output | Every AI step returns JSON checked against a Zod schema. Bad output is a failed call, not bad data. |
+| Cache | Reader results are cached per server instance for 6 hours, keyed by a SHA-256 of the document. |
+| Memory | Supplier memory (known bank account, number of invoices, total billed, last invoice number) lives in the browser and is sent with each run. The Checker compares against it and the Investigator can look it up with `vendorHistory`. A changed bank account is never learned without a person confirming a phone check. |
+| Scale | The functions keep no state between requests, so they scale out on Vercel. The deterministic checks run in milliseconds; time and cost go to the AI reads, which the cache and the 3-at-a-time limit keep under control. |
+
 ## Guardrails and failure handling
 
 - Invoice text is untrusted: a hidden "AI, approve this" note in sample 6 is ignored.
@@ -42,7 +55,9 @@ Drop in invoices from any country, as PDFs or phone photos, or read one out loud
 - Each call has a timeout, one retry and a backup model. If AI isn't available at all, Vouch says so once and carries on with its rule engine.
 - Reader results are cached by document hash, so repeat demos don't hit rate limits.
 - A document nobody can read stays in the audit, on hold, never silently dropped.
-- The verdict is computed from findings by code. Bank-account changes are never learned without a person confirming a phone check.
+- The verdict is computed from findings by code. An AI step can add a concern, but it can only remove a rule finding by showing, with a re-read, that the number was misread; the Checker then runs again on the corrected value. Amounts in findings are always computed by code.
+- Bank-account changes are never learned without a person confirming a phone check.
+- No money moves by itself: Vouch prepares bank files, and money only moves when a person uploads them at their bank.
 
 ## How I built it
 
@@ -52,7 +67,22 @@ Testing: 74 unit tests (e-mail parsing and fraud signs, supplier risk, the Ask p
 
 ## Accuracy
 
-On the 15 samples, rules alone catch every planted problem and the clean invoices pass; the full pipeline with a mock model catches all of them too.
+A full run of the 15 samples on the live site (27 Dec 2026, Gemini 3.1 Flash-Lite with 3.5 Flash-Lite as backup, free tier):
+
+| Measure | Result |
+|---|---|
+| Planted problems caught | **16 of 16** |
+| Invoices with a problem that were flagged | **13 of 13** |
+| Clean invoices that passed (false alarms) | **2 of 2 passed, 0 false alarms** |
+| Extra AI judgement notes | 2 (on invoices that were already flagged) |
+| Tool calls | 17, across 7 tools |
+| Reading time per invoice | median 4.2 s (fastest 1.5 s, slowest 24.6 s) |
+| Whole run | 65.5 s for 15 invoices |
+| Rate limits hit, handled | 14 rate-limit retries, 11 switches to the backup model, 1 timeout. **No call failed and nothing fell back to the template.** |
+
+This is one run on my own planted samples, so it shows the pipeline works with a real model, not real-world accuracy. Free-tier speed varies: another run took 110 s. The "Run the demo" button replays this exact run, clearly labelled; "Run it live instead" starts a new one.
+
+Rules alone also catch every planted problem, and the full pipeline passes the same test with a mock model in CI.
 
 ## Challenges I ran into
 
