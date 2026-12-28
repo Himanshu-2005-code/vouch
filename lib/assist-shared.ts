@@ -26,7 +26,7 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("showOnly"), status: z.enum(["hold", "review", "pass", "all"]) }),
 ]);
 export type Action = z.infer<typeof ActionSchema>;
-export const ClerkReplySchema = z.object({ actions: z.array(ActionSchema).max(5), reply: z.string().describe("One short sentence confirming what you understood, in the user's language") });
+export const ClerkReplySchema = z.object({ actions: z.array(ActionSchema).max(5), reply: z.string().describe("One short sentence saying what you will do once the user confirms (future tense, never 'done'), in the user's language") });
 export type ClerkReply = z.infer<typeof ClerkReplySchema> & { by: string };
 
 const NUM: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, eighteen: 18, twenty: 20, forty: 40, fifty: 50, hundred: 100, thousand: 1000, lakh: 100000, ek: 1, do: 2, teen: 3, char: 4, paanch: 5, das: 10, sau: 100, hazaar: 1000, hazar: 1000 };

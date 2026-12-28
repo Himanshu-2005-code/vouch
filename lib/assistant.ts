@@ -38,7 +38,7 @@ Turn what they said into actions. Never invent numbers they did not say; use nul
 - "approval limit 50 thousand" → setApprovalLimit. "my GSTIN is ..." → setTaxId.
 - "pay Kaveri", "hold Deccan", "query Ganga" → decide.
 - "show holds", "sirf hold wale dikhao" → showOnly.
-Reply with one short sentence saying what you understood. If the user spoke Hindi or Hinglish (or the app is in Hindi mode), write the reply in simple Hindi in Devanagari script; otherwise in English. Supplier names in actions stay in Latin letters (e.g. "Kaveri Packaging"). The user will confirm before anything happens.`;
+Reply with one short sentence saying what you understood, as a proposal in the future tense ("I'll put the Vista Facility invoice on hold."). Nothing has happened yet, so never say it is done. If the user spoke Hindi or Hinglish (or the app is in Hindi mode), write the reply in simple Hindi in Devanagari script; otherwise in English. Supplier names in actions stay in Latin letters (e.g. "Kaveri Packaging"). The user will confirm before anything happens.`;
 
 export async function clerk(text: string, models?: { primary: Model; fallback: Model }, lang: "en" | "hi" = "en"): Promise<ClerkReply> {
   const res = await withFallback(async (model) => {

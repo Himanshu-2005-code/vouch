@@ -503,7 +503,7 @@ function ReplyNote({ r }: { r: InvoiceRecord }) {
   return (
     <div className="reply-note" role="note">
       <p>
-        <b>Waiting for the supplier</b> since {when(req.at)}. You asked with {via}
+        <b>Waiting for the supplier</b> since {when(req.at)}. You asked {req.via === "other" ? "outside Vouch" : `with ${via}`}
         {req.to ? ` (to ${req.to})` : ""} about: {req.titles.join("; ") || "this invoice"}.
       </p>
       <p className="muted">When they reply, drop their e-mail or the corrected PDF into the Audit room. Vouch links it to this request and checks it again.</p>
