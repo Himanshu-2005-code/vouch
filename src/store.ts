@@ -3,6 +3,7 @@
   past audits, purchase orders, payments) live in localStorage; the current run lives in memory.
 */
 import { useSyncExternalStore } from "react";
+import { compareFix, findRequest, type SupplierRequest } from "../lib/replies";
 import type { BuyerProfile, Entity, Finding, FxTable, GoodsReceipt, Invoice, PurchaseOrder, Report, TraceEvent, VendorMemory } from "../lib/schema";
 import { DEMO_MEMORY, DEMO_POS, DEMO_RECEIPTS, PROFILE, SAMPLES } from "../lib/samples";
 import { FALLBACK_FX } from "../lib/fx";
@@ -27,6 +28,8 @@ export interface InvoiceRecord {
   confidence: number;
   pdfUrl?: string; // samples have a permanent URL
   source: "sample" | "upload" | "voice";
+  /** Set when this invoice answers a correction request you sent */
+  replyTo?: { requestId: string; original: string; number: string; fixed: string[]; stillOpen: string[] };
 }
 export interface AuditRecord {
   id: string;
@@ -78,8 +81,10 @@ export interface Prefs {
   signName: string;
   signPhone: string;
   reviewNeedsReason: boolean;
+  /** Slack, Teams or Discord incoming-webhook link for team notices. Kept on this device only. */
+  chatWebhook: string;
 }
-export const DEFAULT_PREFS: Prefs = { theme: "system", textSize: "normal", density: "comfortable", numbers: "local", motion: "full", intro: true, voiceLang: "en-US", speakReplies: true, signName: "", signPhone: "", reviewNeedsReason: true };
+export const DEFAULT_PREFS: Prefs = { theme: "system", textSize: "normal", density: "comfortable", numbers: "local", motion: "full", intro: true, voiceLang: "en-US", speakReplies: true, signName: "", signPhone: "", reviewNeedsReason: true, chatWebhook: "" };
 
 interface Saved {
   prefs: Prefs;
@@ -97,6 +102,7 @@ interface Saved {
   gstr2b: { at: string; file: string; rows: Gstr2bRow[] } | null;
   vatChecks: Record<string, VatCheck>;
   fx: FxTable;
+  requests: SupplierRequest[];
 }
 interface Live {
   docs: Doc[];
@@ -133,6 +139,7 @@ const demoSaved = (): Omit<Saved, "prefs"> => ({
   gstr2b: null,
   vatChecks: {},
   fx: FALLBACK_FX,
+  requests: [],
 });
 function loadSaved(): Saved {
   const base: Saved = { prefs: { ...DEFAULT_PREFS }, ...demoSaved() };
@@ -152,7 +159,7 @@ let state: State = { ...loadSaved(), docs: [], events: [], phase: "idle", replay
 const subs = new Set<() => void>();
 function persist() {
   const s = state;
-  const saved: Saved = { prefs: s.prefs, profile: s.profile, memory: s.memory, decisions: s.decisions, confirmedBanks: s.confirmedBanks, invoices: s.invoices.slice(-300), audits: s.audits.slice(-40), activity: s.activity.slice(-80), purchaseOrders: s.purchaseOrders, receipts: s.receipts, paid: s.paid, runs: s.runs.slice(-50), gstr2b: s.gstr2b, vatChecks: s.vatChecks, fx: s.fx };
+  const saved: Saved = { prefs: s.prefs, profile: s.profile, memory: s.memory, decisions: s.decisions, confirmedBanks: s.confirmedBanks, invoices: s.invoices.slice(-300), audits: s.audits.slice(-40), activity: s.activity.slice(-80), purchaseOrders: s.purchaseOrders, receipts: s.receipts, paid: s.paid, runs: s.runs.slice(-50), gstr2b: s.gstr2b, vatChecks: s.vatChecks, fx: s.fx, requests: s.requests.slice(-200) };
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
@@ -364,14 +371,23 @@ export async function runAudit(list: Doc[] = state.docs, opts: { replay?: boolea
         };
       });
     const audit: AuditRecord = { id: auditId, at, report, invoiceIds: records.map((r) => r.id), model: run?.model ?? "", durationMs: Date.now() - t0 };
+    const answered = linkReplies(records, list);
     set({
       phase: "done",
+      requests: answered,
       invoices: [...state.invoices, ...records],
       audits: [...state.audits, audit],
       memory: learn(state.memory, Object.fromEntries(Object.entries(extracted).map(([k, v]) => [k, v.inv])), findings),
     });
     log(`Audit ${auditId}: ${records.length} invoices, verdict ${report.verdict.toUpperCase()}`, `/reports/${auditId}`);
     toast(`Audit finished: ${report.verdict.toUpperCase()}. ${report.perInvoice.filter((p) => p.status === "hold").length} on hold.`, report.verdict === "clear" ? "ok" : "warn");
+    for (const r of records) if (r.replyTo) {
+      const t = `${r.invoice.supplier.name} replied with ${r.invoice.invoiceNumber}: ${r.replyTo.fixed.length} of ${r.replyTo.fixed.length + r.replyTo.stillOpen.length} problems fixed${r.replyTo.stillOpen.length ? `, still wrong: ${r.replyTo.stillOpen.join("; ")}` : ""}.`;
+      log(t, `/inbox/${encodeURIComponent(r.id)}`);
+      toast(t, r.replyTo.stillOpen.length ? "warn" : "ok");
+      notify(`↩️ ${t}`);
+    }
+    if (!opts.replay) notify(`🧾 Audit finished: ${records.length} invoice${records.length === 1 ? "" : "s"}, verdict ${report.verdict.toUpperCase()}, ${report.perInvoice.filter((p) => p.status === "hold").length} on hold.`);
   } catch (err) {
     if (abortCtrl.signal.aborted) {
       set({ phase: "idle" }, false);
@@ -383,12 +399,83 @@ export async function runAudit(list: Doc[] = state.docs, opts: { replay?: boolea
   }
 }
 
+/* ---------- the supplier loop ---------- */
+/** Mark the requests that these new invoices answer, and note on each invoice what was fixed. */
+function linkReplies(records: InvoiceRecord[], list: Doc[]): SupplierRequest[] {
+  let requests = state.requests;
+  for (const r of records) {
+    const doc = list.find((d) => d.name === r.label);
+    const note = doc ? state.emailNotes[doc.id] : undefined;
+    const req = findRequest(r.invoice, r.id, requests, `${note?.subject ?? ""} ${r.invoice.extractionNotes ?? ""}`);
+    if (!req) continue;
+    // A corrected invoice with the same number is a replacement, not a duplicate.
+    const before = r.findings.length;
+    r.findings = r.findings.filter((f) => f.code !== "duplicate");
+    if (r.findings.length !== before) {
+      const sev = r.findings.filter((f) => f.severity !== "info");
+      r.status = sev.some((f) => f.severity === "error") ? "hold" : sev.length ? "review" : "pass";
+    }
+    const { fixed, stillOpen } = compareFix(req, r.findings);
+    r.replyTo = { requestId: req.id, original: req.recordId, number: req.number, fixed, stillOpen };
+    requests = requests.map((x) => (x.id === req.id ? { ...x, status: "answered", replyId: r.id, replyNumber: r.invoice.invoiceNumber ?? undefined, replyAt: r.at, fixed, stillOpen } : x));
+  }
+  return requests;
+}
+/** Record that you sent a correction request (from your own mail app or WhatsApp). */
+export function sentRequest(o: { recordId: string; inv: Invoice; findings: Finding[]; to: string; via: SupplierRequest["via"] }) {
+  const asked = o.findings.filter((f) => f.severity !== "info");
+  const req: SupplierRequest = {
+    id: `Q${Date.now().toString(36)}`,
+    recordId: o.recordId,
+    supplier: o.inv.supplier.name ?? "Supplier",
+    taxId: o.inv.supplier.taxId ?? null,
+    number: o.inv.invoiceNumber ?? "",
+    codes: asked.map((f) => f.code),
+    titles: asked.map((f) => f.title),
+    to: o.to,
+    via: o.via,
+    at: new Date().toISOString(),
+    status: "waiting",
+  };
+  set({ requests: [...state.requests.filter((x) => !(x.recordId === o.recordId && x.status === "waiting")), req] });
+  const how = { gmail: "Gmail", outlook: "Outlook", mail: "your mail app", whatsapp: "WhatsApp", other: "another way" }[o.via];
+  log(`Asked ${req.supplier} to fix ${req.number} (sent with ${how}${o.to ? ` to ${o.to}` : ""})`, `/inbox/${encodeURIComponent(o.recordId)}`);
+  notify(`✉️ Asked ${req.supplier} to fix ${req.number}: ${req.titles.slice(0, 3).join("; ") || "see the invoice"}.`);
+}
+/** Load a sample supplier reply (a corrected invoice by e-mail) and audit it live. */
+export async function loadSampleReply(file = "02-deccan-corrected-reply.eml") {
+  const raw = await (await fetch(`/samples/${file}`)).blob();
+  await addFiles([new File([raw], file, { type: "message/rfc822" })]);
+  await runAudit();
+}
+export const requestFor = (recordId: string, s: State = state) => [...s.requests].reverse().find((x) => x.recordId === recordId);
+
+/* ---------- team chat ---------- */
+let warnedChat = false;
+/** Post a short notice to the team chat webhook, if one is set. Never blocks the app. */
+export async function notify(text: string, opts: { test?: boolean } = {}): Promise<boolean> {
+  const url = state.prefs.chatWebhook.trim();
+  if (!url) return false;
+  try {
+    const r = await fetch("/api/notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, text: `${text}\n— Vouch (${state.profile.name})` }) });
+    const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!r.ok || !j.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+    if (opts.test) toast("Test message sent to your team chat");
+    return true;
+  } catch (err) {
+    if (opts.test || !warnedChat) toast(`Team chat message not sent: ${err instanceof Error ? err.message : err}`, "warn");
+    warnedChat = true;
+    return false;
+  }
+}
+
 /* ---------- decisions, memory ---------- */
 export function decide(d: Decision) {
   set({ decisions: [...state.decisions.filter((x) => x.key !== d.key), d] });
   const word = { pay: "Approved to pay", query: "Queried", hold: "Put on hold" }[d.decision];
   log(`${word}: ${d.supplier} ${d.number}${d.reason ? ` (“${d.reason}”)` : ""}`, `/inbox/${encodeURIComponent(d.key)}`);
   toast(`${word}: ${d.supplier}`);
+  if (d.decision !== "query") notify(`${d.decision === "pay" ? "✅" : "✋"} ${word}: ${d.supplier} ${d.number}, ${money(d.amount, d.currency ?? "USD")}${d.reason ? ` (“${d.reason}”)` : ""}`);
 }
 export function confirmBank(inv: Invoice) {
   set({
@@ -401,6 +488,8 @@ export function confirmBank(inv: Invoice) {
 /** Is anything stopping this invoice from being paid? Returns the reason, or null. */
 export function payBlocker(r: InvoiceRecord, s: State = state): string | null {
   const d = s.decisions.find((x) => x.key === r.id);
+  const req = requestFor(r.id, s);
+  if (req?.status === "answered") return `Replaced by ${req.replyNumber ?? "a corrected invoice"}`;
   if (d?.decision === "hold") return "On hold";
   if (d?.decision === "query") return "Waiting for the supplier";
   if (r.findings.some((f) => f.code === "bank-changed") && !s.confirmedBanks.includes(bankKey(r.invoice))) return "New bank account not verified";
@@ -425,6 +514,7 @@ export function createPaymentRun(ids: string[], date: string, takeDiscounts: Rec
   set({ runs: [...state.runs, run], paid: { ...state.paid, ...Object.fromEntries(ids.map((id) => [id, run.id])) } });
   log(`Payment run ${run.id}: ${ids.length} invoice${ids.length === 1 ? "" : "s"} for ${date}`, "/payments");
   toast(`Payment run ${run.id} created`);
+  notify(`💸 Payment run ${run.id} prepared for ${date}: ${ids.length} invoice${ids.length === 1 ? "" : "s"}, ${Object.entries(totals).map(([c, v]) => money(v, c)).join(" + ")}. Bank files are ready; nothing is paid until someone uploads them at the bank.`);
   return run;
 }
 export function markRunPaid(id: string) {

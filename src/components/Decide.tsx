@@ -3,7 +3,8 @@ import { CheckCircle, ChatCircleText, HandPalm, X, Copy, EnvelopeSimple, Whatsap
 import type { Finding, Invoice } from "../../lib/schema";
 import { draftFallback, type Draft } from "../../lib/assist-shared";
 import { money } from "../lib/client";
-import { getState } from "../store";
+import { getState, sentRequest } from "../store";
+import type { SupplierRequest } from "../../lib/replies";
 
 export type DecisionKind = "pay" | "query" | "hold";
 export interface Decision {
@@ -65,7 +66,19 @@ export function DecisionBar(props: { id?: string; label: string; inv?: Invoice; 
       )}
       {ask === "pay" && <PayDialog status={status} inv={inv} label={label} findings={findings} onClose={() => setAsk(null)} onConfirm={(reason) => (record("pay", reason), setAsk(null))} />}
       {ask === "hold" && <HoldDialog onClose={() => setAsk(null)} onConfirm={(reason) => (record("hold", reason), setAsk(null))} />}
-      {ask === "query" && inv && <DraftDialog inv={inv} findings={findings} from={props.from} onClose={() => setAsk(null)} onSent={() => (record("query"), setAsk(null))} />}
+      {ask === "query" && inv && (
+        <DraftDialog
+          inv={inv}
+          findings={findings}
+          from={props.from}
+          onClose={() => setAsk(null)}
+          onSent={(via, to) => {
+            record("query");
+            sentRequest({ recordId: props.id ?? decisionKey(label, inv), inv, findings, to, via });
+            setAsk(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -156,37 +169,71 @@ function HoldDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: (r
   );
 }
 
-/** The Drafter agent writes the correction request; the user edits and sends it from their own email or WhatsApp. */
-function DraftDialog({ inv, findings, from, onClose, onSent }: { inv: Invoice; findings: Finding[]; from: string; onClose: () => void; onSent: () => void }) {
+/** The Drafter agent writes the correction request; you send it from your own Gmail, Outlook, mail app or WhatsApp. */
+function DraftDialog({ inv, findings, from, onClose, onSent }: { inv: Invoice; findings: Finding[]; from: string; onClose: () => void; onSent: (via: SupplierRequest["via"], to: string) => void }) {
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [to, setTo] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     let live = true;
     fetch("/api/assist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ task: "draft", from, invoice: inv, findings }) })
       .then((r) => (r.ok ? (r.json() as Promise<Draft>) : Promise.reject(new Error(String(r.status)))))
       .catch(() => draftFallback(inv, findings.filter((f) => f.severity !== "info"), from))
-      .then((d) => live && setDraft(d));
+      .then((d) => {
+        if (!live) return;
+        // Keep the invoice number in the subject, so the supplier's reply can be matched to this request.
+        const num = inv.invoiceNumber ?? "";
+        setDraft(num && !d.subject.includes(num) ? { ...d, subject: `${d.subject} (invoice ${num})` } : d);
+      });
     return () => {
       live = false;
     };
   }, [inv, findings, from]);
   const full = draft ? `Subject: ${draft.subject}\n\n${draft.body}` : "";
+  const q = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const links = draft
+    ? {
+        gmail: `https://mail.google.com/mail/?${q({ view: "cm", fs: "1", to, su: draft.subject, body: draft.body })}`,
+        outlook: `https://outlook.office.com/mail/deeplink/compose?${q({ to, subject: draft.subject, body: draft.body })}`,
+        mail: `mailto:${encodeURIComponent(to)}?${q({ subject: draft.subject, body: draft.body })}`,
+        whatsapp: `https://wa.me/?text=${encodeURIComponent(full)}`,
+      }
+    : null;
   return (
     <Modal title={`Ask ${inv.supplier.name ?? "the supplier"} to fix ${inv.invoiceNumber ?? "the invoice"}`} onClose={onClose}>
-      {!draft ? (
+      {!draft || !links ? (
         <p className="cmd-thinking">The Drafter agent is writing the message…</p>
       ) : (
         <>
           <p className="by">Written by {draft.by === "template" ? "a template (AI unavailable)" : "the Drafter agent"}. Check it before sending.</p>
+          <label className="field">
+            To
+            <input type="email" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="supplier's e-mail, e.g. accounts@supplier.com" />
+          </label>
           <label className="field">
             Subject
             <input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
           </label>
           <label className="field">
             Message
-            <textarea value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={11} />
+            <textarea value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={10} />
           </label>
+          <p className="muted small">
+            Sends from your own account, so the supplier sees you. When they reply, drop their e-mail or the corrected PDF into the Audit room: Vouch links it to this request and checks it again.
+          </p>
           <div className="modal-actions wrap">
+            <a className="primary" href={links.gmail} target="_blank" rel="noreferrer" onClick={() => onSent("gmail", to)}>
+              <EnvelopeSimple size={16} aria-hidden="true" /> Send with Gmail
+            </a>
+            <a className="ghost" href={links.outlook} target="_blank" rel="noreferrer" onClick={() => onSent("outlook", to)}>
+              <EnvelopeSimple size={16} aria-hidden="true" /> Outlook
+            </a>
+            <a className="ghost" href={links.mail} onClick={() => onSent("mail", to)}>
+              <EnvelopeSimple size={16} aria-hidden="true" /> Mail app
+            </a>
+            <a className="ghost" href={links.whatsapp} target="_blank" rel="noreferrer" onClick={() => onSent("whatsapp", to)}>
+              <WhatsappLogo size={16} aria-hidden="true" /> WhatsApp
+            </a>
             <button
               className="ghost"
               onClick={async () => {
@@ -200,14 +247,8 @@ function DraftDialog({ inv, findings, from, onClose, onSent }: { inv: Invoice; f
             >
               <Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy"}
             </button>
-            <a className="ghost" href={`mailto:?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`}>
-              <EnvelopeSimple size={16} aria-hidden="true" /> Open in email
-            </a>
-            <a className="ghost" href={`https://wa.me/?text=${encodeURIComponent(full)}`} target="_blank" rel="noreferrer">
-              <WhatsappLogo size={16} aria-hidden="true" /> WhatsApp
-            </a>
-            <button className="primary" onClick={onSent}>
-              Mark as queried
+            <button className="link-btn" onClick={() => onSent("other", to)}>
+              I sent it another way
             </button>
           </div>
         </>

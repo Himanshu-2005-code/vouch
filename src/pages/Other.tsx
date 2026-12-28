@@ -2,7 +2,7 @@ import { riskFor } from "../lib/insights";
 import { auditTrailPdf } from "../lib/trail";
 import { useState } from "react";
 import { UploadSimple, Lightning, Play, Stop, Trash, FilePdf, Microphone, ArrowRight, DownloadSimple, Printer, CheckCircle, ShieldCheck, Warning, Storefront, SealCheck, EnvelopeSimple, Info } from "@phosphor-icons/react";
-import { latestRecords, recordInfo, useSender, addFiles, addSamples, decide, navigate, removeDoc, runAudit, setRequest, stopAudit, useStore, bankKey, getState } from "../store";
+import { latestRecords, recordInfo, useSender, addFiles, addSamples, loadSampleReply, decide, navigate, removeDoc, runAudit, setRequest, stopAudit, useStore, bankKey, getState } from "../store";
 import { SAMPLES } from "../../lib/samples";
 import { validateTaxId as validateGstin } from "../../lib/tax";
 import { money, reportMarkdown, saveFile, flag, REPLAY } from "../lib/client";
@@ -91,6 +91,9 @@ export function AuditRoom() {
           </label>
           <button className="sample-btn" onClick={addSamples} disabled={phase === "running"}>
             <Lightning size={18} weight="fill" aria-hidden="true" /> Load 15 sample invoices from 6 countries (with planted problems)
+          </button>
+          <button className="sample-btn subtle" onClick={() => loadSampleReply()} disabled={phase === "running"}>
+            <EnvelopeSimple size={16} aria-hidden="true" /> Sample supplier reply: Deccan Steel's corrected invoice by e-mail
           </button>
           {docs.length > 0 && (
             <ul className="doc-list">

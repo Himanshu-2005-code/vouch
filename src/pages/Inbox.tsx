@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CaretDown, DotsThree, Funnel, SortAscending, ArrowLeft, ArrowRight, CheckCircle, ChatCircleText, HandPalm, FilePdf, Eye, MagnifyingGlass, Microphone, Tray } from "@phosphor-icons/react";
-import { recordInfo, fmtHome, getState, checkVatNumbers, useSender, decide, navigate, setRequest, useStore, confirmBank, bankKey, type InvoiceRecord, type Status } from "../store";
+import { recordInfo, fmtHome, getState, checkVatNumbers, useSender, decide, navigate, setRequest, useStore, confirmBank, bankKey, requestFor, loadSampleReply, type InvoiceRecord, type Status } from "../store";
 import { flag, localToday, money } from "../lib/client";
 import { discountOf } from "../../lib/finance";
 import { findPurchaseOrder } from "../../lib/match";
@@ -294,6 +294,7 @@ export function InvoiceDetail({ id }: { id: string }) {
             </p>
             <p className="reason">{r.reason}</p>
           </div>
+          <ReplyNote r={r} />
           <DecisionBar
             id={r.id}
             label={r.label}
@@ -453,6 +454,64 @@ function MatchPanel({ r }: { r: InvoiceRecord }) {
           </p>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Where this invoice stands in the supplier loop: a request waiting, answered, or this invoice being the answer. */
+function ReplyNote({ r }: { r: InvoiceRecord }) {
+  const req = useStore((s) => requestFor(r.id, s));
+  const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
+  const list = (title: string, items: string[]) =>
+    items.length ? (
+      <p>
+        <b>{title}:</b> {items.join("; ")}
+      </p>
+    ) : null;
+  if (r.replyTo) {
+    const ok = !r.replyTo.stillOpen.length;
+    return (
+      <div className={`reply-note ${ok ? "ok" : "warn"}`} role="note">
+        <p>
+          <b>↩ Corrected invoice</b>, sent in reply to your request about {r.replyTo.number}. {ok ? "Every problem you asked about is fixed." : "Some problems are still there."}
+        </p>
+        {list("Fixed", r.replyTo.fixed)}
+        {list("Still wrong", r.replyTo.stillOpen)}
+        <button className="link-btn" onClick={() => navigate(`/inbox/${encodeURIComponent(r.replyTo!.original)}`)}>
+          View the original invoice
+        </button>
+      </div>
+    );
+  }
+  if (!req) return null;
+  const via = { gmail: "Gmail", outlook: "Outlook", mail: "your mail app", whatsapp: "WhatsApp", other: "another way" }[req.via];
+  if (req.status === "answered")
+    return (
+      <div className={`reply-note ${req.stillOpen?.length ? "warn" : "ok"}`} role="note">
+        <p>
+          <b>The supplier replied</b> on {when(req.replyAt)} with {req.replyNumber ?? "a corrected invoice"}. This invoice is replaced and won't be paid.
+        </p>
+        {list("Fixed", req.fixed ?? [])}
+        {list("Still wrong", req.stillOpen ?? [])}
+        {req.replyId && (
+          <button className="link-btn" onClick={() => navigate(`/inbox/${encodeURIComponent(req.replyId!)}`)}>
+            View the corrected invoice
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <div className="reply-note" role="note">
+      <p>
+        <b>Waiting for the supplier</b> since {when(req.at)}. You asked with {via}
+        {req.to ? ` (to ${req.to})` : ""} about: {req.titles.join("; ") || "this invoice"}.
+      </p>
+      <p className="muted">When they reply, drop their e-mail or the corrected PDF into the Audit room. Vouch links it to this request and checks it again.</p>
+      {r.label === "02-deccan-wrong-tax-type.pdf" && (
+        <button className="ghost small" onClick={() => loadSampleReply()}>
+          Try it: load Deccan Steel's sample reply (a fictional e-mail with the corrected invoice)
+        </button>
+      )}
     </div>
   );
 }

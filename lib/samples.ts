@@ -375,4 +375,45 @@ export const DEMO_MEMORY: VendorMemory[] = [
 
 export { FALLBACK_FX } from "./fx.js";
 
-export const SAMPLE_TRUTH: Record<string, Invoice> = Object.fromEntries(SAMPLES.map((s) => [s.id, s.invoice]));
+/**
+  Supplier replies: corrected invoices that arrive by e-mail after you ask a supplier to fix one.
+  Not part of the 15-invoice demo; used to show the request → reply → re-check loop.
+*/
+export interface ReplySample extends Sample {
+  /** The sample this one corrects */
+  replaces: string;
+  /** Printed on the PDF under the title */
+  note: string;
+  /** The e-mail it arrives in */
+  email: { file: string; from: string; subject: string; body: string };
+}
+export const REPLIES: ReplySample[] = [
+  {
+    id: "r2",
+    file: "02-deccan-corrected.pdf",
+    country: "IN",
+    title: "Deccan Steel: corrected invoice (reply)",
+    plant: "The supplier's reply to a correction request: same goods, now with IGST for the inter-state sale.",
+    expect: [],
+    replaces: "02-deccan-wrong-tax-type.pdf",
+    note: "Revised tax invoice. Replaces invoice DSU/1187 dated 09-12-2026.",
+    email: {
+      file: "02-deccan-corrected-reply.eml",
+      from: "Deccan Steel Accounts <accounts@deccansteel.example>",
+      subject: "Re: Correction needed: invoice DSU/1187",
+      body: "Hello,\r\n\r\nThank you for pointing this out. Please find attached our revised invoice DSU/1187-R1 with IGST at 5%, which replaces DSU/1187.\r\n\r\nRegards,\r\nAccounts, Deccan Steel Utensils LLP",
+    },
+    invoice: make({
+      entity: "in",
+      number: "DSU/1187-R1",
+      date: "2026-12-22",
+      supplier: V.deccan,
+      lines: [
+        { description: "Stainless steel kadhai 28 cm", itemCode: "732393", quantity: 120, unit: "NOS", unitPrice: 465, taxRate: 5 },
+        { description: "Steel tope set (3 pc)", itemCode: "732393", quantity: 80, unit: "SET", unitPrice: 610, taxRate: 5 },
+      ],
+    }),
+  },
+];
+
+export const SAMPLE_TRUTH: Record<string, Invoice> = Object.fromEntries([...SAMPLES, ...REPLIES].map((s) => [s.id, s.invoice]));

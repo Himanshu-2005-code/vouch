@@ -4,7 +4,8 @@ import { Plus } from "@phosphor-icons/react";
 import { OPTIONAL_CHECKS, type Entity } from "../../lib/schema";
 import { entitiesOf, regionOfCountry, validateTaxId } from "../../lib/tax";
 import { CURRENCIES } from "../../lib/fx";
-import { deleteAllData, exportData, forgetMemory, importData, navigate, refreshFx, removeEntity, resetDemo, saveEntity, setPrefs, setProfile, toast, useStore, type Prefs } from "../store";
+import { chatKind } from "../../lib/notify";
+import { notify, deleteAllData, exportData, forgetMemory, importData, navigate, refreshFx, removeEntity, resetDemo, saveEntity, setPrefs, setProfile, toast, useStore, type Prefs } from "../store";
 import { COUNTRY_NAMES, flag, money, saveFile } from "../lib/client";
 import { VOICE_LANGS } from "../components/CommandBar";
 
@@ -15,6 +16,7 @@ const SECTIONS = [
   ["checks", "Tax checks"],
   ["approvals", "Approvals"],
   ["messages", "Supplier messages"],
+  ["chat", "Team chat"],
   ["look", "Look and feel"],
   ["motion", "Motion and 3D"],
   ["voice", "Voice"],
@@ -225,6 +227,8 @@ export function Settings() {
               <input value={prefs.signPhone} inputMode="tel" placeholder="Optional" onChange={(e) => setPrefs({ signPhone: e.target.value })} />
             </Field>
           </section>
+
+          <ChatSettings url={prefs.chatWebhook} />
 
           <section id="set-look" className="set-sec">
             <h2>Look and feel</h2>
@@ -453,5 +457,44 @@ function EntityRow({ e }: { e: Entity }) {
         <Trash size={16} />
       </button>
     </fieldset>
+  );
+}
+
+/** Team chat: a Slack, Teams or Discord webhook that gets a short notice for approvals, holds, replies and payment runs. */
+function ChatSettings({ url }: { url: string }) {
+  const [draft, setDraft] = useState(url);
+  const [busy, setBusy] = useState(false);
+  const kind = chatKind(draft.trim());
+  const name = kind ? { slack: "Slack", teams: "Microsoft Teams", discord: "Discord" }[kind] : "";
+  return (
+    <section id="set-chat" className="set-sec">
+      <h2>Team chat</h2>
+      <p className="set-intro">
+        Paste an incoming-webhook link and Vouch posts a short notice to your team after you approve or hold an invoice, ask a supplier to fix one, get a supplier's reply, finish an audit or prepare a payment run. The link stays on this device.
+      </p>
+      <Field label="Webhook link (Slack, Microsoft Teams or Discord)">
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://hooks.slack.com/services/…" spellCheck={false} />
+      </Field>
+      {draft.trim() && !kind && <p className="warn-text">That doesn't look like a Slack, Teams or Discord webhook link.</p>}
+      <div className="row-btns">
+        <button className="primary" disabled={draft.trim() !== "" && !kind} onClick={() => (setPrefs({ chatWebhook: draft.trim() }), toast(draft.trim() ? `Team chat connected: ${name}` : "Team chat turned off"))}>
+          {draft.trim() ? "Save" : "Turn off"}
+        </button>
+        <button
+          className="ghost"
+          disabled={!kind || busy || draft.trim() !== url}
+          onClick={async () => {
+            setBusy(true);
+            await notify("👋 Test from Vouch: team notices are working.", { test: true });
+            setBusy(false);
+          }}
+        >
+          Send a test message
+        </button>
+      </div>
+      <p className="muted small">
+        How to get a link: Slack → Apps → Incoming Webhooks · Teams → channel → Workflows → "Post to a channel when a webhook request is received" · Discord → channel settings → Integrations → Webhooks.
+      </p>
+    </section>
   );
 }

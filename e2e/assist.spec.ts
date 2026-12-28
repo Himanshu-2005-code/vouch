@@ -44,7 +44,7 @@ test("approvals: paying a held invoice needs a reason; queries draft a message; 
   await ganga.getByRole("button", { name: "Ask supplier to fix" }).click();
   const draft = page.getByRole("dialog", { name: /Ask Ganga/ });
   await expect(draft.getByLabel("Message")).toHaveValue(/Supplier GSTIN is invalid/);
-  await draft.getByRole("button", { name: "Mark as queried" }).click();
+  await draft.getByRole("button", { name: "I sent it another way" }).click();
   await page.goto("/#/reports");
   await expect(page.locator(".log-table")).toContainText("Supplier confirmed revised invoice by phone");
   await expect(page.locator(".log-table")).toContainText("Queried");

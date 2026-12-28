@@ -2,18 +2,19 @@
 import PDFDocument from "pdfkit";
 import fs from "node:fs";
 import path from "node:path";
-import { SAMPLES } from "../lib/samples";
+import { REPLIES, SAMPLES, type Sample } from "../lib/samples";
 import { STATES, contextOf } from "../lib/tax";
 import { PROFILE } from "../lib/samples";
 
 const out = path.resolve("public/samples");
 fs.mkdirSync(out, { recursive: true });
-for (const f of fs.readdirSync(out)) if (f.endsWith(".pdf")) fs.unlinkSync(path.join(out, f));
+for (const f of fs.readdirSync(out)) if (f.endsWith(".pdf") || f.endsWith(".eml")) fs.unlinkSync(path.join(out, f));
 
 const ID_LABEL: Record<string, string> = { IN: "GSTIN", GB: "VAT Reg No", US: "EIN", AU: "ABN", AE: "TRN", CA: "GST/HST No", SG: "GST Reg No" };
 const TAX_LABEL: Record<string, string> = { IN: "GST", GB: "VAT", US: "Sales tax", AU: "GST", AE: "VAT", CA: "GST/HST", SG: "GST" };
 
-for (const s of SAMPLES) {
+const written: Promise<void>[] = [];
+for (const s of [...SAMPLES, ...REPLIES] as Array<Sample & { note?: string }>) {
   const inv = s.invoice;
   const ctx = contextOf(inv, PROFILE);
   const country = inv.supplier.country ?? "US";
@@ -25,7 +26,9 @@ for (const s of SAMPLES) {
   const taxLabel = TAX_LABEL[country] ?? "VAT";
 
   const doc = new PDFDocument({ size: "A4", margin: 40, info: { Title: `SAMPLE ${inv.invoiceNumber}`, Author: "Vouch samples (fictional)" } });
-  doc.pipe(fs.createWriteStream(path.join(out, s.file)));
+  const stream = fs.createWriteStream(path.join(out, s.file));
+  written.push(new Promise((r) => stream.on("finish", () => r())));
+  doc.pipe(stream);
   const W = doc.page.width - 80;
   doc.save().rotate(-30, { origin: [300, 420] }).fontSize(90).fillColor("#e8e8e8").text("SAMPLE", 80, 380, { width: 500, align: "center" }).restore();
   doc.fillColor("#111");
@@ -38,6 +41,7 @@ for (const s of SAMPLES) {
   if (inv.dueDate) doc.text(`Due date: ${date(inv.dueDate)}`, { width: W, align: "right" });
   if (inv.paymentTerms) doc.text(`Terms: ${inv.paymentTerms}`, { width: W, align: "right" });
   if (inv.poNumber) doc.text(`Your PO: ${inv.poNumber}`, { width: W, align: "right" });
+  if (s.note) doc.font("Helvetica-Bold").text(s.note, { width: W, align: "right" }).font("Helvetica");
   doc.text(`Currency: ${cur}`, { width: W, align: "right" });
 
   doc.moveTo(40, 128).lineTo(40 + W, 128).stroke("#999");
@@ -112,4 +116,32 @@ for (const s of SAMPLES) {
   doc.font("Helvetica").fontSize(8).fillColor("#555").text("SAMPLE DOCUMENT: all companies, tax numbers and bank accounts are fictional and for testing Vouch only.", 40, 760, { width: W, align: "center" });
   doc.end();
 }
-console.log(`Wrote ${SAMPLES.length} sample invoices to ${out}`);
+await Promise.all(written);
+// Each reply also comes as the e-mail the supplier would send, with the PDF attached.
+for (const r of REPLIES) {
+  const pdf = fs.readFileSync(path.join(out, r.file)).toString("base64").replace(/.{76}/g, "$&\r\n");
+  const eml = [
+    `From: ${r.email.from}`,
+    "To: ap@halden.example",
+    `Subject: ${r.email.subject}`,
+    "Date: Tue, 22 Dec 2026 11:04:00 +0530",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="vouch-sample"',
+    "",
+    "--vouch-sample",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    r.email.body,
+    "",
+    "--vouch-sample",
+    `Content-Type: application/pdf; name="${r.file}"`,
+    `Content-Disposition: attachment; filename="${r.file}"`,
+    "Content-Transfer-Encoding: base64",
+    "",
+    pdf,
+    "--vouch-sample--",
+    "",
+  ].join("\r\n");
+  fs.writeFileSync(path.join(out, r.email.file), eml);
+}
+console.log(`Wrote ${SAMPLES.length} sample invoices and ${REPLIES.length} supplier replies to ${out}`);

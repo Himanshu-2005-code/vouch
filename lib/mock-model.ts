@@ -14,7 +14,7 @@ export function fakeModel(opts: { misreadS1?: boolean; fail?: boolean; delayMs?:
       const sys = JSON.stringify(call.prompt.find((m) => m.role === "system"));
       const user = JSON.stringify(call.prompt.filter((m) => m.role === "user"));
       if (sys.includes("Reader agent")) {
-        const id = user.match(/SAMPLE:(s\d+)/)?.[1] ?? "s1";
+        const id = user.match(/SAMPLE:([sr]\d+)/)?.[1] ?? "s1";
         const inv = structuredClone(SAMPLE_TRUTH[id]) as Invoice;
         if (opts.misreadS1 && id === "s1") inv.totals.grandTotal = (inv.totals.grandTotal ?? 0) + 900;
         return reply(JSON.stringify(inv));

@@ -2,7 +2,7 @@
 import http from "node:http";
 import { runAudit } from "../lib/agents.js";
 import { fakeModel } from "../lib/mock-model.js";
-import { SAMPLE_TRUTH, SAMPLES } from "../lib/samples.js";
+import { REPLIES, SAMPLE_TRUTH, SAMPLES } from "../lib/samples.js";
 import { draftFallback, parseCommandFallback } from "../lib/assist-shared.js";
 import { planQuestion } from "../lib/ask.js";
 import { FALLBACK_FX } from "../lib/fx.js";
@@ -29,7 +29,11 @@ http
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify(body.task === "clerk" ? parseCommandFallback(body.text, body.lang) : body.task === "ask" ? { query: planQuestion(body.text, body.suppliers, body.today), by: "mock-analyst" } : draftFallback(body.invoice, body.findings, body.from)));
     }
-    const invoices = body.invoices.map((d: { id: string; name: string }) => (SAMPLES.some((s) => s.id === d.id) ? { id: d.id, name: d.name, text: `SAMPLE:${d.id}` } : d));
+    const invoices = body.invoices.map((d: { id: string; name: string }) => {
+      const reply = REPLIES.find((r) => r.file === d.name);
+      if (reply) return { id: d.id, name: d.name, text: `SAMPLE:${reply.id}` };
+      return SAMPLES.some((s) => s.id === d.id) ? { id: d.id, name: d.name, text: `SAMPLE:${d.id}` } : d;
+    });
     res.writeHead(200, { "content-type": "application/x-ndjson" });
     const emit = (e: unknown) => res.write(JSON.stringify(e) + "\n");
     emit({ type: "run", id: "local", at: Date.now(), model: "mock model (local test)", invoices: invoices.length });
