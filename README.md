@@ -34,6 +34,8 @@ Big companies have accounts-payable teams and expensive software to catch this. 
 | **Ask your invoices** | Ask in plain words ("How much tax is at risk?", "What do I pay this week?", "How much did Kaveri bill us?"). The **Analyst** agent turns the question into a query plan; code runs it on your data and shows the matching invoices. The model never writes a number, and only supplier names and the question are sent to it. |
 | **Audit trail PDF** | One file for an auditor or tax inspector: every audit run, every invoice with its checks (labelled rule or AI judgement), and every decision with its reason, the decisions chained with SHA-256 so a later change shows. |
 | **Aurora design** | Frosted-glass panels over a drifting aurora, a violet-to-cyan signal gradient, monospace numbers, light and dark, a cinematic opening, buttons that lean towards the pointer and ripple, scroll reveals. All motion stops when reduced motion is on. |
+| **Real supplier loop** | "Ask supplier to fix" opens the Drafter's message in your own Gmail, Outlook, mail app or WhatsApp, addressed to the supplier. Vouch records the request; when the corrected invoice comes back (drop in the e-mail or PDF), it is linked to the request, checked again by the full agent team, and the old invoice is marked replaced so it can't be paid twice. Try it with the sample reply from Deccan Steel in the Audit room. |
+| **Team chat** | Paste a Slack, Microsoft Teams or Discord webhook in Settings; Vouch posts a notice after approvals, holds, supplier requests and replies, audits and payment runs. `/api/notify` only accepts those services' webhook addresses, follows no redirects and sends plain text. |
 | **Decide safely** | Paying a flagged invoice needs a written reason; paying a HOLD also needs an explicit "I understand the tax may be lost". Every decision is logged. |
 
 ## Architecture
@@ -128,8 +130,8 @@ Rules alone catch every planted problem (unit test `lib/tax/tax.test.ts`); the f
 
 ## Tests
 
-- **74 unit tests** (Vitest): e-mail parsing and fraud signs, supplier risk, the Ask planner and query engine, every region's tax-number validator, rates and rules; entity routing; currency conversion; three-way match; due dates, discounts, cash forecast; GSTR-2B matching; QuickBooks, Xero, Tally, CSV and SEPA exports; the orchestrator with a mock model (fallback, self-correction, all models down); Clerk and Drafter, including Hindi speech.
-- **48 browser tests** (Playwright, 24 scenarios on desktop and phone): every page, e-mail import putting a bank-change invoice on hold, Ask, supplier risk, the audit trail PDF, payments, POs, tax, exports, voice commands in English and Hindi, confirmations, bank-change verification, settings, and **axe accessibility checks on every page in light and dark mode**.
+- **81 unit tests** (Vitest): e-mail parsing and fraud signs, supplier risk, the Ask planner and query engine, every region's tax-number validator, rates and rules; entity routing; currency conversion; three-way match; due dates, discounts, cash forecast; GSTR-2B matching; QuickBooks, Xero, Tally, CSV and SEPA exports; the orchestrator with a mock model (fallback, self-correction, all models down); Clerk and Drafter, including Hindi speech; matching supplier replies to requests; the team-chat webhook allow-list.
+- **52 browser tests** (Playwright, 26 scenarios on desktop and phone): every page, e-mail import putting a bank-change invoice on hold, Ask, supplier risk, the audit trail PDF, payments, POs, tax, exports, voice commands in English and Hindi, confirmations, bank-change verification, settings, and **axe accessibility checks on every page in light and dark mode**.
 - GitHub Actions runs lint, type-check, unit tests and build on every push.
 
 ## Run it

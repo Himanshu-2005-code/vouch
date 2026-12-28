@@ -21,6 +21,8 @@ Drop in invoices from any country, as PDFs or phone photos, or read one out loud
 - **Supplier risk score:** 0 to 100 for every supplier, computed by code (tax number and register check, unverified bank changes, held bills, duplicate invoice numbers, unusually large bills, new suppliers), with every point explained. Riskiest suppliers are listed first.
 - **Ask your invoices:** "How much tax is at risk?", "What do I pay this week?". The Analyst agent turns the question into a query plan and code computes the answer from your data, listing the invoices it counted. The model never writes a number.
 - **Audit trail PDF:** every audit run, invoice, check (rule or AI) and decision with its reason in one file for an auditor, with the decisions chained by SHA-256 so later edits show.
+- **Real supplier loop:** "Ask supplier to fix" opens the Drafter's message in your own Gmail, Outlook, mail app or WhatsApp, addressed to the supplier, so it comes from you. Vouch records the request. When the supplier's corrected invoice comes back (drop in their e-mail or the PDF), Vouch links it to your request, checks it again with the full agent team, says which problems are fixed and which are still wrong, and marks the old invoice as replaced so it can't be paid twice. Try it with the sample reply from Deccan Steel.
+- **Team chat:** paste a Slack, Microsoft Teams or Discord webhook in Settings, and Vouch posts a short notice after you approve or hold an invoice, ask a supplier to fix one, receive a reply, finish an audit or prepare a payment run. The server only accepts those three services' webhook addresses.
 - **Safe decisions:** paying a flagged invoice needs a written reason; paying a HOLD also needs "I understand the tax may be lost". Every decision is logged.
 - **A real app:** sidebar, inbox with split view, approvals queue, payments, purchase orders, tax, suppliers, reports, settings, Ctrl+K search, an **Aurora** design in light and dark (frosted-glass panels, a violet-to-cyan signal gradient, monospace numbers, buttons that lean towards the pointer and ripple), a 3D hero, and a cinematic opening: 3D invoices and coins fly in, then the problems ("Our bank details changed", "Duplicate invoice") break apart into one clean signal line. All motion stops when reduced motion is on.
 
@@ -63,7 +65,7 @@ Drop in invoices from any country, as PDFs or phone photos, or read one out loud
 
 TypeScript, React 19 and Vite on the front end; Vercel Functions streaming NDJSON for the live trace; Vercel AI SDK 7 with Gemini 3.1 Flash-Lite (backup: Gemini 3.5 Flash-Lite); Zod; three.js with React Three Fiber for the 3D scene (lazy-loaded). Tax rules are plain TypeScript, one module per region; tax-number algorithms are cross-checked against python-stdnum.
 
-Testing: 74 unit tests (e-mail parsing and fraud signs, supplier risk, the Ask planner and query engine, every region's validators and rules, entity routing, currency conversion, three-way match, payments maths, GSTR-2B, all export formats, the orchestrator with a mock model including fallback and self-correction, Hindi voice parsing), 48 Playwright browser tests on desktop and phone (every page, e-mail import, Ask, supplier risk, the audit trail PDF, payments, POs, tax, exports, voice, confirmations, and axe accessibility checks in light and dark mode), and GitHub Actions CI.
+Testing: 81 unit tests (e-mail parsing and fraud signs, supplier risk, the Ask planner and query engine, every region's validators and rules, entity routing, currency conversion, three-way match, payments maths, GSTR-2B, all export formats, the orchestrator with a mock model including fallback and self-correction, Hindi voice parsing, matching supplier replies, the webhook allow-list), 52 Playwright browser tests on desktop and phone (every page, e-mail import, Ask, supplier risk, the audit trail PDF, the supplier request-and-reply loop, team chat, payments, POs, tax, exports, voice, confirmations, and axe accessibility checks in light and dark mode), and GitHub Actions CI.
 
 ## Accuracy
 
@@ -103,7 +105,7 @@ Agents are most useful when they hand off to deterministic tools, and when each 
 
 ## What's next for Vouch
 
-Connecting a live mailbox (Gmail and Outlook) instead of saved e-mails, more countries (Japan, Brazil, Mexico e-invoicing), approval routing by amount and department, and direct sync with QuickBooks and Xero APIs.
+Reading supplier replies straight from a connected Gmail or Outlook inbox instead of saved e-mails, more countries (Japan, Brazil, Mexico e-invoicing), approval routing by amount and department, and direct sync with QuickBooks and Xero APIs.
 
 ## Third-party tools and disclosure
 
